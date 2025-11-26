@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sharp Minds, Steady Steps</title>
+    <!-- Load Tailwind CSS for styling --><script src="https://cdn.tailwindcss.com"></script>
+    <!-- Use Inter font for readability --><link href="https://fonts.googleapis.com/css2?family=Inter:wght=400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Custom styles for accessibility and theme */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fc; /* Light background */
+        }
+        .container-card {
+            max-width: 600px; /* Increased max-width for better canvas/typing visibility */
+        }
+        /* Custom button styling for large touch targets */
+        .game-button {
+            padding: 1rem;
+            font-size: 1.25rem;
+            font-weight: 600;
+            border-radius: 0.75rem;
+            transition: transform 0.1s ease;
+        }
+        .game-button:active {
+            transform: scale(0.98);
+        }
+        .game-area {
+            min-height: 250px; /* Ensures consistent layout height */
+        }
+        .text-huge {
+            font-size: 4rem; /* For high visibility scores/timers */
+            line-height: 1;
+        }
+        /* Styling for the tracing canvas */
+        #tracing-canvas {
+            touch-action: none; /* Prevents scrolling/zooming on mobile devices */
+            width: 100%; /* Ensure canvas takes full container width */
+            display: block;
+        }
+        .loading-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* Styles for Memory Game visual feedback */
+        .color-flash {
+            animation: flash 0.3s ease-in-out;
+        }
+        @keyframes flash {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        /* Styles for Typing Challenge feedback */
+        .correct { color: #16a34a; }
+        .incorrect { background-color: #fca5a5; color: #dc2626; }
+    </style>
+</head>
+<body class="p-4 sm:p-6 md:p-8 flex justify-center min-h-screen">
+
+    <div id="app" class="w-full container-card bg-white shadow-xl rounded-2xl p-6 space-y-6">
+
+        <!-- Header --><header class="text-center space-y-1">
+            <h1 class="text-3xl font-bold text-indigo-700">Sharp Minds, Steady Steps</h1>
+            <p class="text-gray-600">Cognitive and motor skill exercises</p>
+        </header>
+
+        <!-- Navigation Tabs --><nav class="flex space-x-2 border-b border-gray-200 overflow-x-auto">
+            <button data-view="memory" class="nav-button py-2 px-4 rounded-t-lg font-semibold transition duration-150 ease-in-out text-white bg-indigo-600 shadow-lg whitespace-nowrap">Memory</button>
+            <button data-view="fine-motor" class="nav-button py-2 px-4 rounded-t-lg font-semibold transition duration-150 ease-in-out text-gray-700 hover:text-indigo-600 hover:bg-indigo-50 whitespace-nowrap">Fine Motor Skills</button>
+            <button data-view="tapping" class="nav-button py-2 px-4 rounded-t-lg font-semibold transition duration-150 ease-in-out text-gray-700 hover:text-indigo-600 hover:bg-indigo-50 whitespace-nowrap">Tapping Speed</button>
+        </nav>
+
+        <!-- Main Content Area -->
+        
+        <!-- 1. Memory Challenge View (Default View) --><div id="view-memory" class="view game-area space-y-4 w-full">
+            <h2 class="text-xl font-semibold text-gray-800">Color Sequence Recall</h2>
+            <p class="text-sm text-gray-500">Watch the colors, then repeat the sequence by tapping the buttons.</p>
+
+            <div id="memory-sequence" class="flex justify-center space-x-2 h-16 mb-4">
+                <!-- Sequence colors will appear here --></div>
+
+            <div id="memory-controls" class="grid grid-cols-2 gap-3">
+                <button data-color="red" class="memory-btn game-button bg-red-500 text-white shadow-md">Red</button>
+                <button data-color="blue" class="memory-btn game-button bg-blue-500 text-white shadow-md">Blue</button>
+                <button data-color="green" class="memory-btn game-button bg-green-500 text-white shadow-md">Green</button>
+                <button data-color="yellow" class="memory-btn game-button bg-yellow-500 text-white shadow-md">Yellow</button>
+            </div>
+
+            <button id="memory-start-btn" class="w-full game-button bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg mt-4">Start Challenge (Level 1)</button>
+            <p id="memory-message" class="text-center text-lg font-medium text-gray-700"></p>
+        </div>
+
+        <!-- 2. Fine Motor Skills View --><div id="view-fine-motor" class="view game-area space-y-6 w-full hidden">
+            <!-- Tracing Task --><div class="bg-gray-50 p-4 rounded-xl shadow-inner">
+                <h2 class="text-xl font-semibold text-gray-800 mb-2">Letter/Number Tracing</h2>
+                <p id="tracing-prompt" class="text-sm text-gray-500 mb-4">Trace the outline of the letter 'A' below using your finger or mouse.</p>
+                
+                <!-- Color Choice Section --><div class="flex items-center space-x-3 mb-4">
+                    <label for="stroke-color" class="text-sm font-medium text-gray-700">Choose Drawing Color:</label>
+                    <input type="color" id="stroke-color" value="#3b82f6" class="h-8 w-12 rounded-lg border-2 border-gray-300 cursor-pointer">
+                </div>
+                
+                <canvas id="tracing-canvas" class="w-full h-48 bg-white border-2 border-dashed border-gray-300 rounded-lg"></canvas>
+                <div class="flex space-x-2 mt-4">
+                    <button id="tracing-next-btn" class="game-button bg-green-600 text-white flex-1 text-base hover:bg-green-700">Next Task</button>
+                    <button id="tracing-clear-btn" class="game-button bg-red-500 text-white w-1/3 text-base hover:bg-red-600">Clear</button>
+                </div>
+            </div>
+
+            <!-- Typing Challenge --><div class="bg-gray-50 p-4 rounded-xl shadow-inner">
+                <h2 class="text-xl font-semibold text-gray-800 mb-2">Typing Accuracy Challenge</h2>
+                <p class="text-sm text-gray-500 mb-4">Type the sentence below to practice rapid typing skills.</p>
+                <p id="typing-target" class="text-lg font-mono text-indigo-700 p-2 bg-white rounded-md border border-indigo-200 shadow-sm transition-all duration-300">The quick brown fox jumps over the lazy dog.</p>
+                <input type="text" id="typing-input" class="w-full p-3 text-lg border-2 border-gray-300 rounded-lg mt-2 focus:border-indigo-500 focus:ring focus:ring-indigo-200 transition duration-150" placeholder="Start typing here..." autofocus>
+                <p id="typing-feedback" class="text-center mt-3 font-medium text-gray-700">Type what you see above.</p>
+            </div>
+        </div>
+        
+        <!-- 3. Tapping Drill View --><div id="view-tapping" class="view game-area space-y-4 w-full hidden">
+            <h2 class="text-xl font-semibold text-gray-800">Tapping Speed Test (30 Seconds)</h2>
+            <p class="text-sm text-gray-500">Tap the button as quickly as possible for 30 seconds. Click the button to start!</p>
+            
+            <div class="flex justify-around items-center bg-gray-100 p-4 rounded-xl shadow-inner">
+                <div class="text-center">
+                    <p class="text-xs uppercase text-gray-500 font-bold">Taps</p>
+                    <p id="tapping-count" class="text-huge font-extrabold text-indigo-700">0</p>
+                </div>
+                <div class="text-center">
+                    <p class="text-xs uppercase text-gray-500 font-bold">Time Left</p>
+                    <p id="tapping-timer" class="text-huge font-extrabold text-red-500">30.0</p>
+                </div>
+            </div>
+
+            <button id="tapping-target-btn" class="w-full game-button bg-green-500 text-white shadow-xl h-24 text-2xl hover:bg-green-600 transition duration-100">
+                Tap Here to Start
+            </button>
+            
+            <p id="tapping-message" class="text-center text-lg font-medium text-gray-700"></p>
+        </div>
+
+    </div>
+
+    <script>
+        // ====================================================================
+        // Global Initialization and Navigation
+        // ====================================================================
+        document.addEventListener('DOMContentLoaded', () => {
+            const navButtons = document.querySelectorAll('.nav-button');
+            const views = document.querySelectorAll('.view');
+            
+            function showView(viewId) {
+                views.forEach(view => {
+                    view.classList.add('hidden');
+                });
+                navButtons.forEach(button => {
+                    button.classList.remove('text-white', 'bg-indigo-600', 'shadow-lg');
+                    button.classList.add('text-gray-700', 'hover:text-indigo-600', 'hover:bg-indigo-50');
+                });
+
+                document.getElementById(viewId).classList.remove('hidden');
+                const activeButton = document.querySelector(`.nav-button[data-view="${viewId.replace('view-', '')}"]`);
+                if (activeButton) {
+                    activeButton.classList.add('text-white', 'bg-indigo-600', 'shadow-lg');
+                    activeButton.classList.remove('text-gray-700', 'hover:text-indigo-600', 'hover:bg-indigo-50');
+                }
+            }
+
+            navButtons.forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const viewName = e.currentTarget.dataset.view;
+                    showView(`view-${viewName}`);
+                    // Re-initialize canvas drawing when switching to the Fine Motor view
+                    if (viewName === 'fine-motor') {
+                        resizeCanvas();
+                    }
+                });
+            });
+
+            // Set initial view to Memory Challenge
+            showView('view-memory');
+
+            // Initialize all drills
+            initMemoryChallenge();
+            initFineMotorSkills();
+            initTappingDrill();
+        });
+
+
+        // ====================================================================
+        // 1. MEMORY CHALLENGE LOGIC (Color Sequence Recall - Simon Says)
+        // ====================================================================
+        
+        let memoryGame = {
+            sequence: [],
+            playerSequence: [],
+            level: 1,
+            isGameRunning: false,
+            isPlayerTurn: false,
+            colors: ['red', 'blue', 'green', 'yellow'],
+            colorClasses: {
+                red: 'bg-red-500 hover:bg-red-600',
+                blue: 'bg-blue-500 hover:bg-blue-600',
+                green: 'bg-green-500 hover:bg-green-600',
+                yellow: 'bg-yellow-500 hover:bg-yellow-600',
+            }
+        };
+
+        const memoryStartBtn = document.getElementById('memory-start-btn');
+        const memoryMessageEl = document.getElementById('memory-message');
+        const memoryControlBtns = document.querySelectorAll('.memory-btn');
+
+        function updateMemoryControls(enabled) {
+            memoryControlBtns.forEach(btn => btn.disabled = !enabled);
+            memoryStartBtn.disabled = enabled;
+            if (enabled) {
+                memoryStartBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                memoryStartBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        /**
+         * Refactored flashButton to use a highly visible, consistent yellow flash
+         * by removing the specific color class and applying a temporary flash class.
+         */
+        function flashButton(btn, duration = 300) {
+            return new Promise(resolve => {
+                const originalColor = btn.dataset.color;
+                
+                // 1. Temporarily remove standard color classes
+                btn.classList.remove(...memoryGame.colorClasses[originalColor].split(' '));
+
+                // 2. Apply high-contrast flash classes
+                btn.classList.add('bg-yellow-200', 'text-gray-800', 'shadow-2xl', 'scale-105', 'color-flash');
+                
+                setTimeout(() => {
+                    // 3. Remove flash classes
+                    btn.classList.remove('bg-yellow-200', 'text-gray-800', 'shadow-2xl', 'scale-105', 'color-flash');
+                    
+                    // 4. Restore original color classes
+                    btn.classList.add(...memoryGame.colorClasses[originalColor].split(' '));
+                    resolve();
+                }, duration);
+            });
+        }
+
+        function generateNextStep() {
+            const randomColor = memoryGame.colors[Math.floor(Math.random() * memoryGame.colors.length)];
+            memoryGame.sequence.push(randomColor);
+            memoryMessageEl.textContent = 'Watch carefully!';
+        }
+
+        async function playSequence() {
+            updateMemoryControls(false); // Disable player input
+            memoryGame.isPlayerTurn = false;
+            
+            for (const color of memoryGame.sequence) {
+                const btn = document.querySelector(`.memory-btn[data-color="${color}"]`);
+                await flashButton(btn);
+                await new Promise(resolve => setTimeout(resolve, 300)); // Pause between flashes
+            }
+
+            memoryGame.playerSequence = [];
+            memoryGame.isPlayerTurn = true;
+            updateMemoryControls(true); // Enable player input
+            memoryMessageEl.textContent = `Your turn! Repeat the sequence (${memoryGame.playerSequence.length} of ${memoryGame.sequence.length})`;
+        }
+
+        function handlePlayerClick(e) {
+            if (!memoryGame.isPlayerTurn) return;
+
+            const color = e.currentTarget.dataset.color;
+            memoryGame.playerSequence.push(color);
+
+            flashButton(e.currentTarget, 150);
+            
+            const step = memoryGame.playerSequence.length - 1;
+
+            if (memoryGame.playerSequence[step] !== memoryGame.sequence[step]) {
+                // Game Over
+                memoryGame.isGameRunning = false;
+                memoryGame.isPlayerTurn = false;
+                memoryMessageEl.textContent = `Game Over! You reached Level ${memoryGame.level}.`;
+                memoryStartBtn.textContent = 'Start Challenge (Level 1)';
+                memoryStartBtn.classList.add('bg-red-500', 'hover:bg-red-600');
+                memoryStartBtn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+                updateMemoryControls(false);
+                setTimeout(() => {
+                    memoryStartBtn.classList.remove('bg-red-500', 'hover:bg-red-600');
+                    memoryStartBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+                }, 1000);
+            } else if (memoryGame.playerSequence.length === memoryGame.sequence.length) {
+                // Level Complete
+                memoryGame.level++;
+                memoryMessageEl.textContent = `Level ${memoryGame.level - 1} Complete! Preparing Level ${memoryGame.level}...`;
+                memoryStartBtn.textContent = `Start Challenge (Level ${memoryGame.level})`;
+                updateMemoryControls(false);
+                setTimeout(nextMemoryLevel, 1500);
+            } else {
+                memoryMessageEl.textContent = `Your turn! Repeat the sequence (${memoryGame.playerSequence.length} of ${memoryGame.sequence.length})`;
+            }
+        }
+
+        function nextMemoryLevel() {
+            generateNextStep();
+            playSequence();
+        }
+
+        function startMemoryGame() {
+            memoryGame.sequence = [];
+            memoryGame.playerSequence = [];
+            memoryGame.level = 1;
+            memoryGame.isGameRunning = true;
+            memoryStartBtn.textContent = `Level ${memoryGame.level}`;
+            nextMemoryLevel();
+        }
+
+        function initMemoryChallenge() {
+            memoryStartBtn.addEventListener('click', startMemoryGame);
+            memoryControlBtns.forEach(btn => {
+                btn.addEventListener('click', handlePlayerClick);
+                // Initial state: ensure buttons have their base colors
+                const color = btn.dataset.color;
+                btn.classList.add(...memoryGame.colorClasses[color].split(' '));
+                btn.disabled = true;
+            });
+            memoryMessageEl.textContent = 'Press Start to begin.';
+        }
+
+
+        // ====================================================================
+        // 2. FINE MOTOR SKILLS LOGIC (Tracing and Typing)
+        // ====================================================================
+
+        // --- Typing Challenge Sub-Logic ---
+        const TYPING_SENTENCES = [
+            'The quick brown fox jumps over the lazy dog.',
+            'Pack my box with five dozen liquor jugs.',
+            'A very big purple zebra ate my favorite pizza.',
+            'Sphinx of black quartz, judge my vow.',
+            'Jinxed wizards pluck ivy from the big quilt.',
+            'How vexingly quick daft zebras jump!',
+            'Waltz, bad nymph, for quick jigs vex.',
+            'Big fjords vex quick waltz gunk.',
+        ];
+        
+        let typingTargetIndex = 0;
+        const typingTargetEl = document.getElementById('typing-target');
+        const typingInputEl = document.getElementById('typing-input');
+        const typingFeedbackEl = document.getElementById('typing-feedback');
+
+        function loadTypingTask() {
+            const sentence = TYPING_SENTENCES[typingTargetIndex % TYPING_SENTENCES.length];
+            typingTargetEl.textContent = sentence;
+            typingInputEl.value = '';
+            typingInputEl.disabled = false;
+            typingFeedbackEl.textContent = 'Type what you see above.';
+            typingFeedbackEl.classList.remove('text-green-600', 'text-red-600');
+            typingTargetEl.classList.remove('border-green-400', 'border-red-400');
+            typingTargetEl.classList.add('border-indigo-200');
+            typingInputEl.focus();
+        }
+
+        function loadNextTypingTask() {
+            typingTargetIndex++;
+            loadTypingTask();
+        }
+
+        function checkTyping() {
+            const target = typingTargetEl.textContent;
+            const input = typingInputEl.value;
+            let correctChars = 0;
+            let isComplete = false;
+
+            // Check completion
+            if (input.length === target.length && input === target) {
+                isComplete = true;
+            }
+
+            // Check accuracy character by character for live feedback
+            let html = '';
+            for (let i = 0; i < input.length; i++) {
+                if (input[i] === target[i]) {
+                    html += `<span class="correct">${input[i]}</span>`;
+                    correctChars++;
+                } else {
+                    // Use the target character in the feedback span, so the user sees which character they missed
+                    html += `<span class="incorrect">${target[i]}</span>`; 
+                }
+            }
+            // Append remaining characters from the target sentence
+            html += `<span class="text-gray-400">${target.substring(input.length)}</span>`;
+            typingTargetEl.innerHTML = html;
+
+            if (isComplete) {
+                typingFeedbackEl.textContent = '✅ Typing Complete! Loading next sentence...';
+                typingFeedbackEl.classList.remove('text-gray-700');
+                typingFeedbackEl.classList.add('text-green-600');
+                typingTargetEl.classList.remove('border-indigo-200');
+                typingTargetEl.classList.add('border-green-400');
+                typingInputEl.disabled = true;
+
+                // Automatically load the next sentence
+                setTimeout(loadNextTypingTask, 1000); 
+
+            } else if (input.length > 0) {
+                const accuracy = ((correctChars / input.length) * 100).toFixed(1);
+                typingFeedbackEl.textContent = `Accuracy: ${accuracy}% | Errors: ${input.length - correctChars}`;
+                typingFeedbackEl.classList.remove('text-green-600', 'text-red-600');
+                typingFeedbackEl.classList.add('text-gray-700');
+            } else {
+                typingFeedbackEl.textContent = 'Start typing now.';
+            }
+        }
+
+        typingInputEl.addEventListener('input', checkTyping);
+
+        // --- Tracing Canvas Sub-Logic ---
+        const tracingCanvas = document.getElementById('tracing-canvas');
+        const ctx = tracingCanvas.getContext('2d');
+        const tracingClearBtn = document.getElementById('tracing-clear-btn');
+        const tracingNextBtn = document.getElementById('tracing-next-btn');
+        const strokeColorInput = document.getElementById('stroke-color');
+        const tracingPromptEl = document.getElementById('tracing-prompt');
+
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+        let taskIndex = 0;
+        const DRAWING_LINE_WIDTH = 10;
+
+        const TRACING_TASKS = [
+            { char: 'A', prompt: "Trace the outline of the letter 'A'." },
+            { char: 'B', prompt: "Trace the outline of the letter 'B'." },
+            { char: 'C', prompt: "Trace the outline of the letter 'C'." },
+            { char: 'D', prompt: "Trace the outline of the letter 'D'." },
+            { char: 'E', prompt: "Trace the outline of the letter 'E'." },
+            { char: 'F', prompt: "Trace the outline of the letter 'F'." },
+            { char: 'G', prompt: "Trace the outline of the letter 'G'." },
+            { char: 'H', prompt: "Trace the outline of the letter 'H'." },
+            { char: 'I', prompt: "Trace the outline of the letter 'I'." },
+            { char: 'J', prompt: "Trace the outline of the letter 'J'." },
+            { char: 'K', prompt: "Trace the outline of the letter 'K'." },
+            { char: 'L', prompt: "Trace the outline of the letter 'L'." },
+            { char: 'M', prompt: "Trace the outline of the letter 'M'." },
+            { char: 'N', prompt: "Trace the outline of the letter 'N'." },
+            { char: 'O', prompt: "Trace the outline of the letter 'O'." },
+            { char: 'P', prompt: "Trace the outline of the letter 'P'." },
+            { char: 'Q', prompt: "Trace the outline of the letter 'Q'." },
+            { char: 'R', prompt: "Trace the outline of the letter 'R'." },
+            { char: 'S', prompt: "Trace the outline of the letter 'S'." },
+            { char: 'T', prompt: "Trace the outline of the letter 'T'." },
+            { char: 'U', prompt: "Trace the outline of the letter 'U'." },
+            { char: 'V', prompt: "Trace the outline of the letter 'V'." },
+            { char: 'W', prompt: "Trace the outline of the letter 'W'." },
+            { char: 'X', prompt: "Trace the outline of the letter 'X'." },
+            { char: 'Y', prompt: "Trace the outline of the letter 'Y'." },
+            { char: 'Z', prompt: "Trace the outline of the letter 'Z'." },
+            { char: '0', prompt: "Trace the outline of the number '0'." },
+            { char: '1', prompt: "Trace the outline of the number '1'." },
+            { char: '2', prompt: "Trace the outline of the number '2'." },
+            { char: '3', prompt: "Trace the outline of the number '3'." },
+            { char: '4', prompt: "Trace the outline of the number '4'." },
+            { char: '5', prompt: "Trace the outline of the number '5'." },
+            { char: '6', prompt: "Trace the outline of the number '6'." },
+            { char: '7', prompt: "Trace the outline of the number '7'." },
+            { char: '8', prompt: "Trace the outline of the number '8'." },
+            { char: '9', prompt: "Trace the outline of the number '9'." },
+        ];
+
+        function resizeCanvas() {
+            // 1. Set the internal canvas dimensions to match the CSS size
+            const rect = tracingCanvas.parentElement.getBoundingClientRect(); // Use parent to get the correct width
+            tracingCanvas.width = rect.width - 32; // Compensate for p-4 padding (16px * 2) in parent div
+            tracingCanvas.height = 192; // Fixed height (h-48 in Tailwind is 12rem = 192px)
+            
+            // 2. Redraw the current task to fit the new size
+            drawCurrentTask(TRACING_TASKS[taskIndex % TRACING_TASKS.length].char);
+        }
+
+        function drawCharacterOutline(char) {
+            // Clear the canvas and draw background
+            ctx.clearRect(0, 0, tracingCanvas.width, tracingCanvas.height);
+            ctx.fillStyle = '#f3f4f6';
+            ctx.fillRect(0, 0, tracingCanvas.width, tracingCanvas.height);
+            
+            // Calculate font size based on the smaller dimension of the canvas
+            const fontSize = Math.min(tracingCanvas.width, tracingCanvas.height) * 0.8; 
+            
+            ctx.font = `bold ${fontSize}px 'Inter'`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const centerX = tracingCanvas.width / 2;
+            const centerY = tracingCanvas.height / 2;
+            
+            // Draw the dashed outline
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 4;
+            ctx.setLineDash([10, 10]);
+            
+            ctx.strokeText(char, centerX, centerY);
+
+            ctx.setLineDash([]); // Reset line dash for user drawing
+        }
+
+        function getCanvasCoordinates(e) {
+             let clientX, clientY;
+            if (e.touches) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+
+            const rect = tracingCanvas.getBoundingClientRect();
+            // Return coordinates relative to the canvas origin
+            return { x: clientX - rect.left, y: clientY - rect.top };
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+            e.preventDefault();
+
+            const { x, y } = getCanvasCoordinates(e);
+
+            // Start drawing the user's line
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(x, y);
+            ctx.strokeStyle = strokeColorInput.value;
+            ctx.lineWidth = DRAWING_LINE_WIDTH; // Use constant width for drawing
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+
+            [lastX, lastY] = [x, y];
+        }
+
+        function startDraw(e) {
+            isDrawing = true;
+            e.preventDefault();
+            const { x, y } = getCanvasCoordinates(e);
+            // Start the path at the initial click/touch point
+            [lastX, lastY] = [x, y];
+        }
+
+        function stopDraw() {
+            isDrawing = false;
+        }
+        
+        function drawCurrentTask(char) {
+            drawCharacterOutline(char);
+            tracingPromptEl.textContent = TRACING_TASKS[taskIndex % TRACING_TASKS.length].prompt;
+        }
+
+        tracingClearBtn.addEventListener('click', () => drawCurrentTask(TRACING_TASKS[taskIndex % TRACING_TASKS.length].char));
+        
+        tracingNextBtn.addEventListener('click', () => {
+            taskIndex++;
+            // The typing task advances automatically on completion. This reloads the typing task 
+            // in case the user was mid-typing or cleared the tracing canvas and wanted to switch.
+            loadTypingTask(); 
+            drawCurrentTask(TRACING_TASKS[taskIndex % TRACING_TASKS.length].char);
+        });
+
+        // Event listeners for drawing
+        tracingCanvas.addEventListener('mousedown', startDraw);
+        tracingCanvas.addEventListener('mousemove', draw);
+        window.addEventListener('mouseup', stopDraw);
+        
+        // Touch events for mobile
+        tracingCanvas.addEventListener('touchstart', startDraw);
+        tracingCanvas.addEventListener('touchmove', draw);
+        tracingCanvas.addEventListener('touchend', stopDraw);
+        tracingCanvas.addEventListener('touchcancel', stopDraw);
+
+        function initFineMotorSkills() {
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas(); // Initial call
+            loadTypingTask();
+        }
+        
+        
+        // ====================================================================
+        // 3. TAPPING DRILL LOGIC
+        // ====================================================================
+        
+        const TAP_DURATION = 30; // seconds
+
+        const tappingTargetBtn = document.getElementById('tapping-target-btn');
+        const tappingCountEl = document.getElementById('tapping-count');
+        const tappingTimerEl = document.getElementById('tapping-timer');
+        const tappingMessageEl = document.getElementById('tapping-message');
+
+        let tapCount = 0;
+        let timeLeft = TAP_DURATION;
+        let tappingInterval = null;
+        let isTappingRunning = false;
+
+        function updateTappingUI(state) {
+            if (state === 'ready') {
+                tappingTargetBtn.textContent = 'Tap Here to Start';
+                tappingTargetBtn.disabled = false;
+                tappingTargetBtn.classList.remove('bg-indigo-500', 'bg-red-500', 'hover:bg-indigo-600');
+                tappingTargetBtn.classList.add('bg-green-500', 'hover:bg-green-600');
+                tappingCountEl.textContent = '0';
+                tappingTimerEl.textContent = TAP_DURATION.toFixed(1);
+                tappingMessageEl.textContent = 'Press the button to begin the 30-second test.';
+            } else if (state === 'running') {
+                tappingTargetBtn.textContent = 'Keep Tapping!';
+                tappingTargetBtn.disabled = false;
+                tappingTargetBtn.classList.remove('bg-green-500', 'hover:bg-green-600');
+                tappingTargetBtn.classList.add('bg-indigo-500', 'hover:bg-indigo-600');
+                tappingMessageEl.textContent = 'Tap! Tap! Tap!';
+            } else if (state === 'finished') {
+                tappingTargetBtn.textContent = 'Test Finished!';
+                tappingTargetBtn.disabled = true;
+                tappingTargetBtn.classList.remove('bg-indigo-500', 'hover:bg-indigo-600');
+                tappingTargetBtn.classList.add('bg-red-500');
+                tappingMessageEl.textContent = `Result: ${tapCount} taps in ${TAP_DURATION} seconds! Taps per second: ${(tapCount / TAP_DURATION).toFixed(2)}`;
+                setTimeout(() => updateTappingUI('ready'), 3000);
+            }
+        }
+
+        function startTappingTimer() {
+            timeLeft = TAP_DURATION;
+            // Use 100ms interval for smoother visual timer update
+            tappingInterval = setInterval(() => {
+                timeLeft -= 0.1;
+                if (timeLeft <= 0) {
+                    clearInterval(tappingInterval);
+                    timeLeft = 0;
+                    endTappingGame();
+                }
+                tappingTimerEl.textContent = timeLeft.toFixed(1);
+            }, 100);
+        }
+
+        function handleTap() {
+            if (!isTappingRunning) {
+                // First tap starts the game
+                isTappingRunning = true;
+                tapCount = 0;
+                startTappingTimer();
+                updateTappingUI('running');
+            }
+            // Increment count only if the game is running
+            if (isTappingRunning) {
+                tapCount++;
+                tappingCountEl.textContent = tapCount;
+                // No need to spam the message for every tap, but the running state handles the first tap message.
+            }
+        }
+
+        function endTappingGame() {
+            isTappingRunning = false;
+            updateTappingUI('finished');
+        }
+
+        function initTappingDrill() {
+            tappingTargetBtn.addEventListener('click', handleTap);
+            updateTappingUI('ready');
+        }
+
+    </script>
+</body>
+</html>
